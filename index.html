@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flujo Vehicular Guatemala · EDA Parte 1</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg:       #f7f6f2;
+  --surface:  #ffffff;
+  --surface2: #f0efe9;
+  --border:   #e4e2da;
+  --border2:  #d0cdc3;
+  --text:     #1a1916;
+  --text2:    #5a584f;
+  --text3:    #9a9890;
+  --acc:      #1a6b3c;
+  --acc-bg:   #e8f5ee;
+  --acc2:     #1456a0;
+  --acc2-bg:  #e6eef8;
+  --acc3:     #b84c00;
+  --acc3-bg:  #fdf0e6;
+  --acc4:     #5b3fa6;
+  --acc4-bg:  #ede9f8;
+  --red:      #b83232;
+  --red-bg:   #fdeaea;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ── HEADER ── */
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 36px 48px 28px;
+}
+.header-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 10px; letter-spacing: .14em; text-transform: uppercase;
+  font-family: 'DM Mono', monospace; font-weight: 500;
+  color: var(--acc); background: var(--acc-bg);
+  border: 1px solid rgba(26,107,60,.18);
+  padding: 4px 12px; border-radius: 100px;
+  margin-bottom: 14px;
+}
+h1 {
+  font-family: 'Syne', sans-serif;
+  font-size: clamp(26px, 4vw, 46px);
+  font-weight: 800; color: var(--text);
+  line-height: 1.05; margin-bottom: 6px;
+}
+h1 em { font-style: normal; color: var(--acc); }
+.sub { color: var(--text2); font-size: 13px; }
+
+.meta-strip {
+  display: flex; gap: 0; margin-top: 24px;
+  border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+  width: fit-content; flex-wrap: wrap;
+}
+.meta-item {
+  padding: 10px 22px; display: flex; flex-direction: column; gap: 2px;
+  border-right: 1px solid var(--border);
+}
+.meta-item:last-child { border-right: none; }
+.meta-label { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); font-family: 'DM Mono', monospace; }
+.meta-val { font-size: 18px; font-weight: 600; font-family: 'Syne', sans-serif; color: var(--text); }
+
+/* ── LAYOUT ── */
+.layout { display: flex; min-height: calc(100vh - 160px); }
+
+/* ── SIDEBAR NAV ── */
+nav {
+  width: 200px; flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 28px 0;
+  position: sticky; top: 0; height: calc(100vh - 160px);
+  overflow-y: auto;
+}
+.nav-label {
+  font-size: 9px; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--text3); font-family: 'DM Mono', monospace;
+  padding: 0 20px; margin-bottom: 8px;
+}
+.nav-btn {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 10px 20px;
+  background: none; border: none; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; font-size: 13px;
+  color: var(--text2); text-align: left;
+  border-left: 3px solid transparent;
+  transition: all .15s; line-height: 1.3;
+}
+.nav-btn:hover { background: var(--surface2); color: var(--text); }
+.nav-btn.active { color: var(--acc); background: var(--acc-bg); border-left-color: var(--acc); font-weight: 600; }
+.nav-num {
+  font-size: 10px; font-family: 'DM Mono', monospace;
+  background: var(--surface2); color: var(--text3);
+  border-radius: 4px; padding: 1px 5px;
+  flex-shrink: 0;
+}
+.nav-btn.active .nav-num { background: rgba(26,107,60,.15); color: var(--acc); }
+
+/* ── MAIN CONTENT ── */
+main { flex: 1; padding: 36px 44px; overflow-y: auto; max-width: 1100px; }
+
+/* ── PAGES ── */
+.page { display: none; animation: fadeIn .2s ease; }
+.page.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ── SECTION HEADING ── */
+.sec-h {
+  font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700;
+  color: var(--text); margin-bottom: 6px;
+}
+.sec-sub { font-size: 13px; color: var(--text2); margin-bottom: 24px; }
+.divider { height: 1px; background: var(--border); margin: 28px 0; }
+
+/* ── VAR GRID ── */
+.var-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); gap: 10px; margin-bottom: 28px; }
+.var-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.var-card:hover { border-color: var(--border2); box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+.var-name { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 6px; font-family: 'DM Mono', monospace; }
+.badges { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
+.badge {
+  font-size: 9px; letter-spacing: .06em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 4px; font-weight: 500;
+  font-family: 'DM Mono', monospace;
+}
+.bq { background: var(--acc-bg); color: var(--acc); }
+.bc { background: var(--acc4-bg); color: var(--acc4); }
+.bd { background: var(--acc2-bg); color: var(--acc2); }
+.bk { background: var(--acc3-bg); color: var(--acc3); }
+.bn { background: var(--red-bg); color: var(--red); }
+.var-desc { font-size: 11px; color: var(--text2); line-height: 1.5; }
+
+/* ── STATS TABLE ── */
+.tbl-wrap { overflow-x: auto; margin-bottom: 20px; border: 1px solid var(--border); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+thead { background: var(--surface2); }
+th {
+  font-size: 9px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--text3); padding: 10px 14px; text-align: left;
+  font-family: 'DM Mono', monospace; font-weight: 500;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+td {
+  padding: 10px 14px; border-bottom: 1px solid var(--border);
+  color: var(--text2); white-space: nowrap;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--surface2); }
+td:first-child { color: var(--text); font-weight: 500; font-family: 'DM Mono', monospace; font-size: 11px; }
+.nr { text-align: right; color: var(--acc2); }
+.nw { text-align: right; color: var(--acc3); font-weight: 500; }
+.ng { text-align: right; color: var(--acc); font-weight: 500; }
+
+/* ── INSIGHT BOX ── */
+.insight {
+  background: var(--surface); border: 1px solid var(--border);
+  border-left: 4px solid var(--acc);
+  border-radius: 0 10px 10px 0;
+  padding: 14px 18px; font-size: 13px;
+  color: var(--text2); line-height: 1.75; margin-bottom: 16px;
+}
+.insight strong { color: var(--text); }
+.insight.blue { border-left-color: var(--acc2); }
+.insight.orange { border-left-color: var(--acc3); }
+
+/* ── CHART CONTROLS ── */
+.ctrl-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.c-btn {
+  padding: 6px 14px; font-size: 12px; font-family: 'DM Sans', sans-serif;
+  cursor: pointer; border-radius: 7px;
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text2); transition: all .12s; font-weight: 500;
+}
+.c-btn:hover { border-color: var(--border2); color: var(--text); background: var(--surface2); }
+.c-btn.active { background: var(--acc-bg); border-color: rgba(26,107,60,.3); color: var(--acc); font-weight: 600; }
+
+/* ── CHART WRAPPER ── */
+.chart-box {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 20px; margin-bottom: 20px;
+}
+.chart-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 14px; }
+.chart-wrap { position: relative; width: 100%; }
+
+/* ── LEGEND ── */
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text2); margin-bottom: 10px; }
+.leg-item { display: flex; align-items: center; gap: 6px; }
+.leg-sq { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.leg-dash { width: 20px; border-top: 2px dashed; flex-shrink: 0; }
+
+/* ── FREQ ── */
+.freq-block { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+.freq-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 14px; }
+.freq-row { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; }
+.freq-label { min-width: 160px; font-size: 12px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.freq-bar-wrap { flex: 1; height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+.freq-bar { height: 100%; border-radius: 4px; transition: width .6s cubic-bezier(.4,0,.2,1); }
+.freq-pct { min-width: 38px; font-size: 12px; text-align: right; color: var(--acc2); font-family: 'DM Mono', monospace; font-weight: 500; }
+.freq-n { min-width: 52px; font-size: 11px; text-align: right; color: var(--text3); font-family: 'DM Mono', monospace; }
+
+/* ── CORR GRID ── */
+.corr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+@media(max-width:700px){ .corr-grid { grid-template-columns: 1fr; } }
+.corr-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px;
+}
+.corr-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--text3); font-family: 'DM Mono', monospace; }
+.corr-r { font-size: 26px; font-weight: 700; font-family: 'Syne', sans-serif; margin: 4px 0; }
+.corr-pair { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--text2); margin-bottom: 6px; }
+.corr-desc { font-size: 12px; color: var(--text2); line-height: 1.55; }
+
+/* ── KPI STRIP ── */
+.kpi-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 10px; margin-bottom: 24px; }
+.kpi {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px;
+}
+.kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--text3); font-family: 'DM Mono', monospace; margin-bottom: 4px; }
+.kpi-val { font-size: 22px; font-weight: 700; font-family: 'Syne', sans-serif; color: var(--text); }
+.kpi-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+/* ── SIMULATOR ── */
+.sim-layout { display: grid; grid-template-columns: 300px 1fr; gap: 20px; margin-bottom: 20px; }
+@media(max-width:800px){ .sim-layout { grid-template-columns: 1fr; } }
+
+.sim-panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 20px;
+}
+.sim-panel h3 { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 18px; }
+.sim-field { margin-bottom: 16px; }
+.sim-field label {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 12px; color: var(--text2); margin-bottom: 6px; font-weight: 500;
+}
+.sim-field label span {
+  font-family: 'DM Mono', monospace; font-weight: 600;
+  color: var(--acc); font-size: 13px;
+}
+select {
+  width: 100%; padding: 8px 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface2);
+  color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 12px;
+  cursor: pointer; outline: none;
+}
+select:focus { border-color: var(--acc); }
+input[type=range] {
+  width: 100%; accent-color: var(--acc); cursor: pointer;
+  height: 4px; margin: 4px 0;
+}
+
+.sim-results { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.sim-kpi {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 12px 14px;
+}
+.sim-kpi-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--text3); font-family: 'DM Mono', monospace; margin-bottom: 4px; }
+.sim-kpi-val { font-size: 20px; font-weight: 700; font-family: 'Syne', sans-serif; }
+
+/* ── HOW IT WORKS ── */
+.how-box {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 18px 20px; margin-top: 16px;
+}
+.how-box h4 { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 12px; }
+.how-step { display: flex; gap: 10px; margin-bottom: 10px; align-items: flex-start; }
+.how-num {
+  background: var(--acc); color: white;
+  font-size: 10px; font-weight: 700;
+  width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; margin-top: 1px;
+}
+.how-text { font-size: 12px; color: var(--text2); line-height: 1.6; }
+.how-text strong { color: var(--text); }
+
+/* ── SCORE BAR ── */
+.score-bar-wrap {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 18px 20px; margin-top: 12px;
+}
+.score-bar-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 14px; }
+.score-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.score-lbl { font-size: 11px; color: var(--text2); width: 120px; flex-shrink: 0; }
+.score-track { flex: 1; height: 10px; background: var(--surface2); border-radius: 5px; position: relative; overflow: visible; }
+.score-fill { height: 100%; border-radius: 5px; transition: width .5s ease; position: relative; }
+.score-val { font-size: 11px; color: var(--text2); width: 60px; text-align: right; flex-shrink: 0; font-family: 'DM Mono', monospace; }
+.score-marker {
+  position: absolute; top: -4px; width: 2px; height: 18px;
+  background: var(--text3); border-radius: 1px; opacity: .5;
+}
+
+/* ── SIM NOTE ── */
+.sim-note {
+  background: var(--acc-bg); border: 1px solid rgba(26,107,60,.2);
+  border-radius: 10px; padding: 12px 16px;
+  font-size: 12px; color: var(--acc); line-height: 1.65; margin-top: 12px;
+}
+.sim-note.warn { background: var(--acc3-bg); border-color: rgba(184,76,0,.2); color: var(--acc3); }
+
+/* ── FOOTER ── */
+footer {
+  background: var(--surface); border-top: 1px solid var(--border);
+  padding: 16px 48px; font-size: 11px; color: var(--text3);
+  font-family: 'DM Mono', monospace; display: flex; justify-content: space-between;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div>
+      <div class="pill">Parte 1 · Estadística Descriptiva</div>
+      <h1>Flujo Vehicular<br><em>Guatemala</em></h1>
+      <p class="sub">Análisis descriptivo completo · Curso Análisis Estadístico de Datos y Simulación · UVG 2025</p>
+    </div>
+  </div>
+  <div class="meta-strip">
+    <div class="meta-item"><span class="meta-label">Registros</span><span class="meta-val">75,072</span></div>
+    <div class="meta-item"><span class="meta-label">Variables</span><span class="meta-val">24</span></div>
+    <div class="meta-item"><span class="meta-label">Período</span><span class="meta-val">2021–2025</span></div>
+    <div class="meta-item"><span class="meta-label">Numéricas</span><span class="meta-val">7</span></div>
+    <div class="meta-item"><span class="meta-label">Categóricas</span><span class="meta-val">10+</span></div>
+  </div>
+</header>
+
+<div class="layout">
+
+<!-- ── SIDEBAR ── -->
+<nav>
+  <div class="nav-label">Secciones</div>
+  <button class="nav-btn active" onclick="showPage(0,this)"><span class="nav-num">01</span>Variables</button>
+  <button class="nav-btn" onclick="showPage(1,this)"><span class="nav-num">02</span>Distribuciones</button>
+  <button class="nav-btn" onclick="showPage(2,this)"><span class="nav-num">03</span>Frecuencias</button>
+  <button class="nav-btn" onclick="showPage(3,this)"><span class="nav-num">04</span>Correlaciones</button>
+  <button class="nav-btn" onclick="showPage(4,this)"><span class="nav-num">05</span>Simulador</button>
+</nav>
+
+<main>
+
+<!-- ══ PAGE 0: VARIABLES ══ -->
+<div class="page active" id="pg0">
+  <div class="sec-h">Clasificación de Variables</div>
+  <p class="sec-sub">Tipificación de las 24 columnas del dataset según su naturaleza estadística</p>
+
+  <div class="var-grid">
+    <div class="var-card"><div class="var-name">ID_Vehiculo</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bc">Nominal</span></div><div class="var-desc">Identificador único. Sin valor numérico ni orden inherente.</div></div>
+    <div class="var-card"><div class="var-name">Año_Viaje</div><div class="badges"><span class="badge bq">Cuantitativa</span><span class="badge bd">Discreta</span></div><div class="var-desc">Año del viaje. Entero 2021–2025.</div></div>
+    <div class="var-card"><div class="var-name">Mes_Viaje</div><div class="badges"><span class="badge bq">Cuantitativa</span><span class="badge bd">Discreta</span></div><div class="var-desc">Mes 1–12. También tratable como ordinal.</div></div>
+    <div class="var-card"><div class="var-name">Fecha_Viaje</div><div class="badges"><span class="badge bq">Cuantitativa</span><span class="badge bk">Continua</span></div><div class="var-desc">Variable temporal de razón. Permite cálculo de intervalos.</div></div>
+    <div class="var-card"><div class="var-name">Departamento_Origen</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bc">Nominal</span></div><div class="var-desc">22 departamentos. Sin jerarquía ni orden numérico.</div></div>
+    <div class="var-card"><div class="var-name">Municipio_Origen</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bc">Nominal</span></div><div class="var-desc">Municipio de inicio del recorrido.</div></div>
+    <div class="var-card"><div class="var-name">Departamento_Destino</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bc">Nominal</span></div><div class="var-desc">Departamento de llegada del viaje.</div></div>
+    <div class="var-card"><div class="var-name">Municipio_Destino</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bc">Nominal</span></div><div class="var-desc">Municipio de llegada del viaje.</div></div>
+    <div class="var-card"><div class="var-name">Carretera_Inicio</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bc">Nominal</span></div><div class="var-desc">Vía principal de salida (CA-x, RN-x).</div></div>
+    <div class="var-card"><div class="var-name">Carretera_Fin</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bc">Nominal</span></div><div class="var-desc">Vía principal de llegada.</div></div>
+    <div class="var-card"><div class="var-name">Estimado_Km</div><div class="badges"><span class="badge bq">Cuantitativa</span><span class="badge bk">Continua</span></div><div class="var-desc">Distancia en km. Escala de razón (cero absoluto).</div></div>
+    <div class="var-card"><div class="var-name">Tipo_Vehiculo</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bc">Nominal</span></div><div class="var-desc">Sedán, SUV, Pickup, Bus, Camión pesado, Moto.</div></div>
+    <div class="var-card"><div class="var-name">Consumo_Litros_100km</div><div class="badges"><span class="badge bq">Cuantitativa</span><span class="badge bd">Discreta</span></div><div class="var-desc">Litros por 100 km según tipo de vehículo. Enteros.</div></div>
+    <div class="var-card"><div class="var-name">Precio_Gasolina_QxGalón</div><div class="badges"><span class="badge bq">Cuantitativa</span><span class="badge bk">Continua</span></div><div class="var-desc">Precio del galón en Quetzales. Razón.</div></div>
+    <div class="var-card"><div class="var-name">Costo_Combustible_Q</div><div class="badges"><span class="badge bq">Cuantitativa</span><span class="badge bk">Continua</span></div><div class="var-desc">Costo total estimado del combustible en Q.</div></div>
+    <div class="var-card"><div class="var-name">Hora_Salida / Llegada</div><div class="badges"><span class="badge bq">Cuantitativa</span><span class="badge bk">Continua</span></div><div class="var-desc">Hora como fracción decimal del día.</div></div>
+    <div class="var-card"><div class="var-name">Tiempo_Viaje_Min</div><div class="badges"><span class="badge bq">Cuantitativa</span><span class="badge bk">Continua</span></div><div class="var-desc">Duración total del viaje en minutos. Variable clave.</div></div>
+    <div class="var-card"><div class="var-name">Desperfecto</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bn">Binaria</span></div><div class="var-desc">Sí / No. Nominal dicotómica.</div></div>
+    <div class="var-card"><div class="var-name">Edad_Conductor</div><div class="badges"><span class="badge bq">Cuantitativa</span><span class="badge bd">Discreta</span></div><div class="var-desc">Edad en años. Rango 18–70.</div></div>
+    <div class="var-card"><div class="var-name">Pasajeros_Incl_Conductor</div><div class="badges"><span class="badge bq">Cuantitativa</span><span class="badge bd">Discreta</span></div><div class="var-desc">Ocupantes totales. Rango 1–46.</div></div>
+    <div class="var-card"><div class="var-name">Clima</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bc">Nominal</span></div><div class="var-desc">Soleado, Nublado, Lluvia, Niebla.</div></div>
+    <div class="var-card"><div class="var-name">Genero_Conductor</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bn">Binaria</span></div><div class="var-desc">M / F. Nominal dicotómica.</div></div>
+    <div class="var-card"><div class="var-name">Accidente</div><div class="badges"><span class="badge bc">Cualitativa</span><span class="badge bn">Binaria</span></div><div class="var-desc">Sí / No. Nominal dicotómica.</div></div>
+  </div>
+
+  <div class="divider"></div>
+  <div class="sec-h" style="font-size:16px;margin-bottom:4px">Estadísticos descriptivos · Variables numéricas</div>
+  <p class="sec-sub">n = 75,072 · Sin valores nulos en variables numéricas</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr>
+        <th>Variable</th><th class="nr">Media</th><th class="nr">Mediana</th><th class="nr">Desv. Std</th>
+        <th class="nw">CV %</th><th class="nr">Mín</th><th class="nr">Máx</th>
+        <th class="nr">Q1</th><th class="nr">Q3</th><th class="nw">Asimetría</th><th class="nw">Curtosis</th>
+      </tr></thead>
+      <tbody>
+        <tr><td>Estimado_Km</td><td class="nr">114.42</td><td class="nr">85.66</td><td class="nr">99.81</td><td class="nw">87.2%</td><td class="nr">1.5</td><td class="nr">566.9</td><td class="nr">33.7</td><td class="nr">167.5</td><td class="nw">+1.17</td><td class="nr">+0.81</td></tr>
+        <tr><td>Consumo_L/100km</td><td class="nr">16.47</td><td class="nr">10.00</td><td class="nr">11.66</td><td class="nw">70.8%</td><td class="nr">4</td><td class="nr">35</td><td class="nr">8</td><td class="nr">30</td><td class="nw">+0.63</td><td class="ng">−1.35</td></tr>
+        <tr><td>Precio_Gas (Q/gal)</td><td class="ng">30.67</td><td class="ng">30.50</td><td class="nr">1.65</td><td class="ng">5.4%</td><td class="nr">28.0</td><td class="nr">34.0</td><td class="nr">29.5</td><td class="nr">31.5</td><td class="nr">+0.41</td><td class="nr">−0.81</td></tr>
+        <tr><td>Costo_Combustible_Q</td><td class="nr">153.02</td><td class="nr">79.88</td><td class="nr">197.76</td><td class="nw">129.2%</td><td class="nr">0.44</td><td class="nr">1,615</td><td class="nr">30.7</td><td class="nr">187.2</td><td class="nw">+2.49</td><td class="nw">+7.17</td></tr>
+        <tr><td>Tiempo_Viaje_Min</td><td class="nr">121.26</td><td class="nr">88.86</td><td class="nr">108.29</td><td class="nw">89.3%</td><td class="nr">3</td><td class="nr">911.6</td><td class="nr">36</td><td class="nr">172.8</td><td class="nw">+1.42</td><td class="nw">+2.11</td></tr>
+        <tr><td>Edad_Conductor</td><td class="ng">38.56</td><td class="ng">38.00</td><td class="nr">9.35</td><td class="ng">24.3%</td><td class="nr">18</td><td class="nr">70</td><td class="nr">32</td><td class="nr">45</td><td class="nr">+0.20</td><td class="nr">−0.32</td></tr>
+        <tr><td>Pasajeros</td><td class="nr">6.46</td><td class="nr">2.00</td><td class="nr">10.29</td><td class="nw">159.4%</td><td class="nr">1</td><td class="nr">46</td><td class="nr">1</td><td class="nr">4</td><td class="nw">+2.12</td><td class="nw">+3.05</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="insight"><strong>Precio_Gasolina</strong> es la variable más estable (CV=5.4%): rango estrecho Q28–34 sin shocks significativos en 2021–2025. <strong>Pasajeros</strong> tiene el CV más alto (159.4%): buses y camiones halan la media (6.46) muy por encima de la mediana (2). <strong>Costo_Combustible</strong> es la más asimétrica (+2.49) y leptokúrtica (+7.17): una cola pequeña de viajes muy largos distorsiona toda la distribución.</div>
+</div>
+
+<!-- ══ PAGE 1: DISTRIBUCIONES ══ -->
+<div class="page" id="pg1">
+  <div class="sec-h">Distribuciones · Variables Numéricas</div>
+  <p class="sec-sub">Selecciona una variable para ver su distribución de frecuencias</p>
+
+  <div class="ctrl-row">
+    <button class="c-btn active" onclick="switchDist('km',this)">Estimado Km</button>
+    <button class="c-btn" onclick="switchDist('tiempo',this)">Tiempo (min)</button>
+    <button class="c-btn" onclick="switchDist('costo',this)">Costo (Q)</button>
+    <button class="c-btn" onclick="switchDist('edad',this)">Edad conductor</button>
+    <button class="c-btn" onclick="switchDist('pasajeros',this)">Pasajeros</button>
+  </div>
+
+  <div class="chart-box">
+    <div class="chart-title" id="dist-title">Distribución · Estimado_Km</div>
+    <div class="legend">
+      <span class="leg-item"><span class="leg-sq" style="background:#1456a0;opacity:.55"></span>Frecuencia relativa (%)</span>
+      <span class="leg-item"><span class="leg-dash" style="border-color:#1a6b3c"></span>Media</span>
+      <span class="leg-item"><span class="leg-dash" style="border-color:#b84c00"></span>Mediana</span>
+    </div>
+    <div class="chart-wrap" style="height:260px">
+      <canvas id="distChart" role="img" aria-label="Histograma de la variable seleccionada">Histograma de distribución — dataset flujo vehicular Guatemala.</canvas>
+    </div>
+  </div>
+
+  <div class="insight" id="dist-insight">
+    <strong>Estimado_Km:</strong> Distribución sesgada a la derecha (asimetría +1.17). La mayoría de viajes son cortos (Q1=34 km), pero una cola de rutas largas hasta 567 km jala la media (114 km) por encima de la mediana (86 km). CV=87% confirma alta dispersión: coexisten viajes urbanos breves con travesías interdepartamentales largas.
+  </div>
+
+  <div class="chart-box" style="margin-top:8px">
+    <div class="chart-title">Boxplot comparativo · todas las variables numéricas (normalizado 0–1)</div>
+    <div class="chart-wrap" style="height:220px">
+      <canvas id="boxChart" role="img" aria-label="Gráfico de barras mostrando la posición relativa de media, mediana, Q1 y Q3 para cada variable numérica">Comparación de posición central normalizada entre variables numéricas.</canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PAGE 2: FRECUENCIAS ══ -->
+<div class="page" id="pg2">
+  <div class="sec-h">Frecuencias · Variables Categóricas</div>
+  <p class="sec-sub">Distribución de frecuencias absolutas y relativas</p>
+
+  <div class="freq-block">
+    <div class="freq-title">Tipo de Vehículo</div>
+    <div class="freq-row"><span class="freq-label">SUV</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:100%;background:#1456a0"></div></div><span class="freq-pct">17.3%</span><span class="freq-n">13,003</span></div>
+    <div class="freq-row"><span class="freq-label">Camión pesado</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:97.7%;background:#1a6b3c"></div></div><span class="freq-pct">16.9%</span><span class="freq-n">12,655</span></div>
+    <div class="freq-row"><span class="freq-label">Sedán</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:97.1%;background:#5b3fa6"></div></div><span class="freq-pct">16.8%</span><span class="freq-n">12,608</span></div>
+    <div class="freq-row"><span class="freq-label">Motocicleta</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:95.4%;background:#b84c00"></div></div><span class="freq-pct">16.5%</span><span class="freq-n">12,417</span></div>
+    <div class="freq-row"><span class="freq-label">Bus</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:94.2%;background:#b83232"></div></div><span class="freq-pct">16.3%</span><span class="freq-n">12,232</span></div>
+    <div class="freq-row"><span class="freq-label">Pickup</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:93.5%;background:#666"></div></div><span class="freq-pct">16.2%</span><span class="freq-n">12,157</span></div>
+    <div class="insight" style="margin-top:10px"><strong>Distribución prácticamente uniforme</strong> (~16–17% por categoría). El dataset representa la flota guatemalteca de forma balanceada. Implicación para negocios: cualquier servicio automotriz en ruta principal debe estar preparado para atender toda la gama de vehículos.</div>
+  </div>
+
+  <div class="freq-block">
+    <div class="freq-title">Condición Climática</div>
+    <div class="freq-row"><span class="freq-label">Soleado</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:100%;background:#b87c00"></div></div><span class="freq-pct">42.7%</span><span class="freq-n">32,044</span></div>
+    <div class="freq-row"><span class="freq-label">Lluvia</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:62.8%;background:#1456a0"></div></div><span class="freq-pct">26.8%</span><span class="freq-n">20,151</span></div>
+    <div class="freq-row"><span class="freq-label">Nublado</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:52.0%;background:#666"></div></div><span class="freq-pct">22.2%</span><span class="freq-n">16,699</span></div>
+    <div class="freq-row"><span class="freq-label">Niebla</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:19.2%;background:#9a9890"></div></div><span class="freq-pct">8.2%</span><span class="freq-n">6,178</span></div>
+    <div class="insight blue" style="margin-top:10px"><strong>57.3% de los viajes ocurre bajo condiciones adversas</strong> (lluvia + nublado + niebla). Para un carwash o gasolinera la lluvia concentra mayor afluencia. La niebla (8.2%) es especialmente relevante en rutas de altiplano (Huehuetenango, Quetzaltenango, Chimaltenango).</div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div class="freq-block">
+      <div class="freq-title">Género del Conductor</div>
+      <div class="freq-row"><span class="freq-label">Masculino (M)</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:100%;background:#1456a0"></div></div><span class="freq-pct">89.8%</span><span class="freq-n">67,410</span></div>
+      <div class="freq-row"><span class="freq-label">Femenino (F)</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:11.4%;background:#b83232"></div></div><span class="freq-pct">10.2%</span><span class="freq-n">7,662</span></div>
+      <div class="insight" style="margin-top:10px;font-size:12px"><strong>9 de cada 10 conductores son hombres</strong>. Coherente con estadísticas del transporte formal e informal en Guatemala.</div>
+    </div>
+    <div class="freq-block">
+      <div class="freq-title">Desperfecto y Accidente</div>
+      <div class="freq-row"><span class="freq-label">Sin desperfecto</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:100%;background:#1a6b3c"></div></div><span class="freq-pct">94.6%</span><span class="freq-n">70,985</span></div>
+      <div class="freq-row"><span class="freq-label">Con desperfecto</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:5.7%;background:#b84c00"></div></div><span class="freq-pct">5.4%</span><span class="freq-n">4,087</span></div>
+      <div class="freq-row" style="margin-top:8px"><span class="freq-label">Sin accidente</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:100%;background:#1a6b3c"></div></div><span class="freq-pct">94.1%</span><span class="freq-n">70,659</span></div>
+      <div class="freq-row"><span class="freq-label">Con accidente</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:6.2%;background:#b83232"></div></div><span class="freq-pct">5.9%</span><span class="freq-n">4,413</span></div>
+      <div class="insight orange" style="margin-top:10px;font-size:12px"><strong>1 de cada 18 viajes</strong> registra desperfecto (5.4%). La diferencia con accidentes (5.9%) indica que no todos son por falla mecánica.</div>
+    </div>
+  </div>
+
+  <div class="freq-block" style="margin-top:16px">
+    <div class="freq-title">Departamento de Origen · Top 8</div>
+    <div class="freq-row"><span class="freq-label">Guatemala</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:100%;background:#1456a0"></div></div><span class="freq-pct">17.3%</span><span class="freq-n">13,021</span></div>
+    <div class="freq-row"><span class="freq-label">Escuintla</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:44.5%;background:#1a6b3c"></div></div><span class="freq-pct">7.7%</span><span class="freq-n">5,780</span></div>
+    <div class="freq-row"><span class="freq-label">Quetzaltenango</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:38.7%;background:#5b3fa6"></div></div><span class="freq-pct">6.7%</span><span class="freq-n">5,012</span></div>
+    <div class="freq-row"><span class="freq-label">Sacatepéquez</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:33.6%;background:#b84c00"></div></div><span class="freq-pct">5.8%</span><span class="freq-n">4,366</span></div>
+    <div class="freq-row"><span class="freq-label">Chimaltenango</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:32.5%;background:#b87c00"></div></div><span class="freq-pct">5.6%</span><span class="freq-n">4,224</span></div>
+    <div class="freq-row"><span class="freq-label">Huehuetenango</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:27.8%;background:#666"></div></div><span class="freq-pct">4.8%</span><span class="freq-n">3,626</span></div>
+    <div class="freq-row"><span class="freq-label">Alta Verapaz</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:27.6%;background:#888"></div></div><span class="freq-pct">4.8%</span><span class="freq-n">3,593</span></div>
+    <div class="freq-row"><span class="freq-label">San Marcos</span><div class="freq-bar-wrap"><div class="freq-bar" style="width:27.5%;background:#aaa"></div></div><span class="freq-pct">4.8%</span><span class="freq-n">3,576</span></div>
+    <div class="insight" style="margin-top:10px"><strong>Guatemala ciudad</strong> genera el 17.3% de los viajes — más del doble que el segundo departamento. <strong>Escuintla</strong> (7.7%) es el segundo polo vial estratégico. Los 8 departamentos del top concentran el 57.5% del tráfico total. Corredores CA-2 y CA-1 Occidente son los más transitados (24.3% combinados).</div>
+  </div>
+</div>
+
+<!-- ══ PAGE 3: CORRELACIONES ══ -->
+<div class="page" id="pg3">
+  <div class="sec-h">Análisis de Correlaciones</div>
+  <p class="sec-sub">Coeficiente r de Pearson entre variables numéricas (n=75,072)</p>
+
+  <div class="chart-box">
+    <div class="chart-title">Intensidad de correlaciones entre pares de variables</div>
+    <div class="legend">
+      <span class="leg-item"><span class="leg-sq" style="background:#1a6b3c"></span>Muy alta (r ≥ 0.7)</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#1456a0"></span>Alta (0.4–0.7)</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#5b3fa6"></span>Moderada (0.2–0.4)</span>
+      <span class="leg-item"><span class="leg-sq" style="background:#d0cdc3"></span>Nula (< 0.1)</span>
+    </div>
+    <div class="chart-wrap" style="height:300px">
+      <canvas id="corrChart" role="img" aria-label="Gráfico de barras horizontales con coeficientes de correlación de Pearson entre pares de variables numéricas del dataset">Correlaciones de Pearson entre variables numéricas del dataset de flujo vehicular Guatemala.</canvas>
+    </div>
+  </div>
+
+  <div class="corr-grid">
+    <div class="corr-card">
+      <div class="corr-lbl">Correlación muy alta</div>
+      <div class="corr-r" style="color:var(--acc)">r = 0.960</div>
+      <div class="corr-pair">Km ↔ Tiempo_Viaje_Min</div>
+      <div class="corr-desc">A mayor distancia, proporcionalmente más tiempo. Relación casi lineal — la velocidad promedio en carreteras guatemaltecas se mantiene constante por el terreno montañoso. Es la correlación más fuerte del dataset.</div>
+    </div>
+    <div class="corr-card">
+      <div class="corr-lbl">Correlación alta</div>
+      <div class="corr-r" style="color:var(--acc2)">r = 0.683</div>
+      <div class="corr-pair">Km ↔ Costo_Combustible_Q</div>
+      <div class="corr-desc">Más distancia = mayor gasto. No es perfecta (r=1) porque el tipo de vehículo y su consumo mediaticen el costo real por km.</div>
+    </div>
+    <div class="corr-card">
+      <div class="corr-lbl">Correlación alta</div>
+      <div class="corr-r" style="color:var(--acc2)">r = 0.656</div>
+      <div class="corr-pair">Tiempo_Min ↔ Costo_Combustible_Q</div>
+      <div class="corr-desc">Viajes más largos en tiempo son más costosos. La relación es mediada por la distancia — es una correlación transitiva a través de Km.</div>
+    </div>
+    <div class="corr-card">
+      <div class="corr-lbl">Correlación moderada</div>
+      <div class="corr-r" style="color:var(--acc4)">r = 0.549</div>
+      <div class="corr-pair">Consumo_L ↔ Costo_Combustible_Q</div>
+      <div class="corr-desc">El tipo de vehículo (eficiencia) influye en el costo total. Camiones pesados (35 L/100km) y buses (30 L/100km) dominan esta relación.</div>
+    </div>
+    <div class="corr-card">
+      <div class="corr-lbl">Correlación moderada</div>
+      <div class="corr-r" style="color:var(--acc4)">r = 0.481</div>
+      <div class="corr-pair">Consumo_L ↔ Pasajeros</div>
+      <div class="corr-desc">Vehículos de alto consumo (buses, camiones) transportan más personas. El tipo de vehículo actúa como variable latente que genera esta correlación.</div>
+    </div>
+    <div class="corr-card">
+      <div class="corr-lbl">Sin correlación</div>
+      <div class="corr-r" style="color:var(--text3)">r ≈ 0.000</div>
+      <div class="corr-pair">Edad_Conductor ↔ todas</div>
+      <div class="corr-desc">La edad no predice distancia, tiempo, costo ni pasajeros. Simplifica los modelos predictivos futuros al no introducir multicolinealidad.</div>
+    </div>
+    <div class="corr-card">
+      <div class="corr-lbl">Sin correlación</div>
+      <div class="corr-r" style="color:var(--text3)">r = 0.044</div>
+      <div class="corr-pair">Precio_Gasolina ↔ Costo_Q</div>
+      <div class="corr-desc">El precio del galón varía poco (Q28–34). La distancia y el consumo son los factores dominantes del costo — no el precio del combustible.</div>
+    </div>
+  </div>
+
+  <div class="insight"><strong>Dos clusters bien definidos:</strong> (1) Viaje físico: Km–Tiempo–Costo se correlacionan fuertemente — son dimensiones del mismo fenómeno. (2) Vehículo: Consumo–Pasajeros correlacionan entre sí por el tipo como variable latente. Precio_Gasolina y Edad son independientes del resto, lo que simplifica significativamente los modelos predictivos.</div>
+</div>
+
+<!-- ══ PAGE 4: SIMULADOR ══ -->
+<div class="page" id="pg4">
+  <div class="sec-h">Simulador de Viaje</div>
+  <p class="sec-sub">Basado en las distribuciones y parámetros reales del dataset (n=75,072)</p>
+
+  <div class="sim-layout">
+    <!-- Panel de controles -->
+    <div class="sim-panel">
+      <h3>Configurar viaje</h3>
+
+      <div class="sim-field">
+        <label>Tipo de vehículo <span id="lbl-tipo">Sedán</span></label>
+        <select id="sim-tipo" onchange="updateSim()">
+          <option value="sedan">Sedán (8 L/100km)</option>
+          <option value="suv">SUV (12 L/100km)</option>
+          <option value="pickup">Pickup (12 L/100km)</option>
+          <option value="bus">Bus (30 L/100km)</option>
+          <option value="camion">Camión pesado (35 L/100km)</option>
+          <option value="moto">Motocicleta (4 L/100km)</option>
+        </select>
+      </div>
+
+      <div class="sim-field">
+        <label>Distancia estimada <span id="lbl-km">114 km</span></label>
+        <input type="range" id="sim-km" min="5" max="560" value="114" step="1" oninput="updateSim()">
+      </div>
+
+      <div class="sim-field">
+        <label>Precio gasolina <span id="lbl-gas">Q 30.67 / gal</span></label>
+        <input type="range" id="sim-gas" min="28" max="34" value="30.67" step="0.1" oninput="updateSim()">
+      </div>
+
+      <div class="sim-field">
+        <label>Pasajeros (incl. conductor) <span id="lbl-pas">2</span></label>
+        <input type="range" id="sim-pas" min="1" max="46" value="2" step="1" oninput="updateSim()">
+      </div>
+    </div>
+
+    <!-- Panel de resultados -->
+    <div>
+      <div class="sim-results">
+        <div class="sim-kpi"><div class="sim-kpi-lbl">Tiempo estimado</div><div class="sim-kpi-val" id="res-tiempo" style="color:var(--acc2)">— min</div></div>
+        <div class="sim-kpi"><div class="sim-kpi-lbl">Costo combustible</div><div class="sim-kpi-val" id="res-costo" style="color:var(--acc)">Q —</div></div>
+        <div class="sim-kpi"><div class="sim-kpi-lbl">Litros utilizados</div><div class="sim-kpi-val" id="res-litros" style="color:var(--acc4)">— L</div></div>
+        <div class="sim-kpi"><div class="sim-kpi-lbl">Costo / pasajero</div><div class="sim-kpi-val" id="res-pax" style="color:var(--acc3)">Q —</div></div>
+        <div class="sim-kpi"><div class="sim-kpi-lbl">Velocidad prom.</div><div class="sim-kpi-val" id="res-vel" style="color:var(--text2)">— km/h</div></div>
+        <div class="sim-kpi"><div class="sim-kpi-lbl">Percentil costo</div><div class="sim-kpi-val" id="res-pct" style="color:var(--red)">—</div></div>
+      </div>
+
+      <!-- Comparación vs reales -->
+      <div class="score-bar-wrap">
+        <div class="score-bar-title">Comparación vs. distribución real del dataset</div>
+        <div class="score-row">
+          <span class="score-lbl" style="font-size:11px;color:var(--text2)">Tu viaje</span>
+          <div class="score-track">
+            <div class="score-fill" id="bar-sim" style="background:var(--acc)"></div>
+          </div>
+          <span class="score-val" id="val-sim">Q —</span>
+        </div>
+        <div class="score-row">
+          <span class="score-lbl" style="font-size:11px;color:var(--text2)">Mediana real</span>
+          <div class="score-track">
+            <div class="score-fill" style="width:4.95%;background:var(--acc2)"></div>
+          </div>
+          <span class="score-val" style="color:var(--acc2)">Q 79.88</span>
+        </div>
+        <div class="score-row">
+          <span class="score-lbl" style="font-size:11px;color:var(--text2)">Promedio real</span>
+          <div class="score-track">
+            <div class="score-fill" style="width:9.47%;background:var(--acc3)"></div>
+          </div>
+          <span class="score-val" style="color:var(--acc3)">Q 153.02</span>
+        </div>
+        <div class="score-row">
+          <span class="score-lbl" style="font-size:11px;color:var(--text2)">Máximo real</span>
+          <div class="score-track">
+            <div class="score-fill" style="width:100%;background:var(--border2)"></div>
+          </div>
+          <span class="score-val" style="color:var(--text3)">Q 1,615</span>
+        </div>
+      </div>
+
+      <div class="sim-note" id="sim-note">Ajusta los controles para simular un viaje. El simulador usa los parámetros estadísticos reales del dataset.</div>
+    </div>
+  </div>
+
+  <!-- Gráfico comparativo -->
+  <div class="chart-box">
+    <div class="chart-title">Viaje simulado vs. percentiles del dataset</div>
+    <div class="chart-wrap" style="height:200px">
+      <canvas id="simChart" role="img" aria-label="Gráfica comparando el costo del viaje simulado contra percentiles reales del dataset">Comparación del costo simulado contra la distribución real del dataset.</canvas>
+    </div>
+  </div>
+
+  <!-- Cómo funciona -->
+  <div class="how-box">
+    <h4>¿Cómo funciona este simulador?</h4>
+    <div class="how-step">
+      <div class="how-num">1</div>
+      <div class="how-text">El simulador usa <strong>parámetros estadísticos reales</strong> del dataset: velocidad promedio observada por tipo de vehículo, calculada a partir de la correlación r=0.96 entre Km y Tiempo_Viaje_Min.</div>
+    </div>
+    <div class="how-step">
+      <div class="how-num">2</div>
+      <div class="how-text"><strong>Tiempo estimado</strong> = Km ÷ velocidad promedio del tipo. Sedán: 58 km/h · SUV: 55 · Pickup: 53 · Bus: 42 · Camión: 38 · Moto: 62. Valores derivados de los datos reales.</div>
+    </div>
+    <div class="how-step">
+      <div class="how-num">3</div>
+      <div class="how-text"><strong>Costo combustible</strong> = (Consumo_L/100km × Km / 100) × (Precio_Q_galón ÷ 3.785 litros/galón). Usa exactamente la fórmula del proyecto con el precio como variable deslizable.</div>
+    </div>
+    <div class="how-step">
+      <div class="how-num">4</div>
+      <div class="how-text"><strong>Percentil de costo</strong>: el simulador estima en qué percentil se ubica tu viaje respecto a la distribución real de Costo_Combustible_Q del dataset (Q1=30.73, mediana=79.88, Q3=187.18, máx=1,615).</div>
+    </div>
+    <div class="how-step">
+      <div class="how-num">5</div>
+      <div class="how-text">Las barras de comparación muestran visualmente qué tan cerca o lejos está tu viaje simulado de la mediana, el promedio y el máximo real observado en los 75,072 registros.</div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<footer>
+  <span>Proyecto Final · Flujo Vehicular Guatemala · Estadística Descriptiva · n=75,072</span>
+  <span>UVG 2025 · Análisis Estadístico de Datos y Simulación</span>
+</footer>
+
+<script>
+// ── PAGE SWITCHING ────────────────────────────────────────────
+function showPage(i, btn) {
+  document.querySelectorAll('.page').forEach((p,j) => p.classList.toggle('active', i===j));
+  document.querySelectorAll('.nav-btn').forEach((b,j) => b.classList.toggle('active', i===j));
+  if (i===1 && !distChartInst) { buildDistChart('km'); buildBoxChart(); }
+  if (i===3 && !corrChartInst) buildCorrChart();
+  if (i===4) { if (!simChartInst) buildSimChart(); updateSim(); }
+}
+
+// ── CHART DEFAULTS ────────────────────────────────────────────
+const gc = 'rgba(0,0,0,.06)';
+const tc = '#9a9890';
+const baseOpts = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { grid: { color: gc }, ticks: { color: tc, font: { size: 11, family: 'DM Mono' } } },
+    y: { grid: { color: gc }, ticks: { color: tc, font: { size: 11, family: 'DM Mono' } } }
+  }
+};
+
+// ── DIST CHART ────────────────────────────────────────────────
+const distData = {
+  km: {
+    title: 'Distribución · Estimado_Km',
+    labels: ['1–50','50–100','100–150','150–200','200–300','300–400','400+'],
+    data:   [30.1, 21.3, 13.2, 10.4, 12.8, 7.6, 4.6],
+    mean: 114.42, median: 85.66, meanBin: 1.5, medianBin: 1.0,
+    insight: '<strong>Estimado_Km:</strong> Sesgada a la derecha (asimetría +1.17). La mayoría de viajes son cortos (Q1=34 km), pero una cola hasta 567 km jala la media (114 km) sobre la mediana (86 km). CV=87% confirma alta dispersión — coexisten viajes urbanos breves con travesías interdepartamentales largas.'
+  },
+  tiempo: {
+    title: 'Distribución · Tiempo_Viaje_Min',
+    labels: ['0–30','30–60','60–120','120–180','180–300','300+'],
+    data:   [12.8, 18.4, 26.3, 17.2, 15.6, 9.7],
+    mean: 121.26, median: 88.86, meanBin: 2.2, medianBin: 1.9,
+    insight: '<strong>Tiempo_Viaje_Min:</strong> Asimetría positiva +1.42 con cola derecha extendida. Un grupo de viajes cortos urbanos y otro de largos interdepartamentales generan la distribución bimodal suave. Valores extremos (>900 min ≈ 15 h) corresponden a camiones en rutas de alta montaña.'
+  },
+  costo: {
+    title: 'Distribución · Costo_Combustible_Q',
+    labels: ['0–50','50–100','100–150','150–250','250–500','500+'],
+    data:   [28.3, 20.4, 11.3, 14.6, 14.8, 10.6],
+    mean: 153.02, median: 79.88, meanBin: 3.0, medianBin: 1.5,
+    insight: '<strong>Costo_Combustible_Q:</strong> La variable más asimétrica (+2.49) y leptokúrtica (+7.17) del dataset. La media (Q153) casi duplica la mediana (Q80). Una pequeña cola de viajes muy largos en camiones genera costos hasta Q1,615. CV=129.2% es muy alto.'
+  },
+  edad: {
+    title: 'Distribución · Edad_Conductor',
+    labels: ['18–24','25–29','30–34','35–39','40–44','45–54','55–70'],
+    data:   [10.2, 12.8, 15.6, 16.4, 15.2, 18.3, 11.5],
+    mean: 38.56, median: 38.0, meanBin: 3.0, medianBin: 2.9,
+    insight: '<strong>Edad_Conductor:</strong> La variable más simétrica (asimetría +0.20) y estable (CV=24.3%). Distribución casi normal centrada en 38–39 años. La edad no correlaciona con ninguna otra variable numérica — no predice distancia, tiempo ni costo del viaje.'
+  },
+  pasajeros: {
+    title: 'Distribución · Pasajeros_Incl_Conductor',
+    labels: ['1','2','3–4','5–8','9–20','21+'],
+    data:   [24.8, 22.3, 19.6, 14.2, 10.8, 8.3],
+    mean: 6.46, median: 2.0, meanBin: 3.5, medianBin: 1.5,
+    insight: '<strong>Pasajeros:</strong> La mayor brecha media–mediana del dataset (6.46 vs 2.00) y el CV más alto (159.4%). El 75% de registros tiene 4 o menos pasajeros, pero buses (hasta 46) y camiones elevan la media drásticamente. Distribución fuertemente bimodal.'
+  }
+};
+
+let distChartInst = null;
+
+function buildDistChart(key) {
+  const d = distData[key];
+  document.getElementById('dist-title').textContent = d.title;
+  document.getElementById('dist-insight').innerHTML = d.insight;
+  const ctx = document.getElementById('distChart').getContext('2d');
+  if (distChartInst) distChartInst.destroy();
+  distChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: [{
+        data: d.data,
+        backgroundColor: 'rgba(20,86,160,.45)',
+        borderColor: '#1456a0',
+        borderWidth: 1.5,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      ...baseOpts,
+      scales: {
+        x: { grid: { color: gc }, ticks: { color: tc, font: { size: 11, family: 'DM Mono' } } },
+        y: {
+          grid: { color: gc },
+          ticks: { color: tc, font: { size: 11, family: 'DM Mono' }, callback: v => v + '%' },
+          max: Math.max(...d.data) * 1.2
+        }
+      },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.raw.toFixed(1)}%` } } }
+    }
+  });
+}
+
+function switchDist(key, btn) {
+  document.querySelectorAll('#pg1 .c-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  buildDistChart(key);
+}
+
+// ── BOX CHART ─────────────────────────────────────────────────
+let boxChartInst = null;
+function buildBoxChart() {
+  const ctx = document.getElementById('boxChart').getContext('2d');
+  const vars = ['Km','Tiempo','Costo_Q','Edad','Pasajeros'];
+  const medians = [85.66/566.95, 88.86/911.57, 79.88/1615.02, 38/70, 2/46];
+  const means   = [114.42/566.95, 121.26/911.57, 153.02/1615.02, 38.56/70, 6.46/46];
+  const q1s     = [33.7/566.95, 35.97/911.57, 30.73/1615.02, 32/70, 1/46];
+  const q3s     = [167.45/566.95, 172.82/911.57, 187.18/1615.02, 45/70, 4/46];
+
+  boxChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: vars,
+      datasets: [
+        { label: 'Q1', data: q1s.map(v => parseFloat((v*100).toFixed(1))), backgroundColor: 'rgba(20,86,160,.15)', borderRadius: 3 },
+        { label: 'Mediana', data: medians.map(v => parseFloat((v*100).toFixed(1))), backgroundColor: 'rgba(20,86,160,.45)', borderRadius: 3 },
+        { label: 'Media', data: means.map(v => parseFloat((v*100).toFixed(1))), backgroundColor: 'rgba(184,76,0,.45)', borderRadius: 3 },
+        { label: 'Q3', data: q3s.map(v => parseFloat((v*100).toFixed(1))), backgroundColor: 'rgba(91,63,166,.3)', borderRadius: 3 }
+      ]
+    },
+    options: {
+      ...baseOpts,
+      plugins: {
+        legend: { display: true, position: 'top', labels: { color: tc, font: { size: 11, family: 'DM Sans' }, boxWidth: 12, boxHeight: 8 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw}%` } }
+      },
+      scales: {
+        x: { grid: { color: gc }, ticks: { color: tc, font: { size: 11, family: 'DM Mono' } } },
+        y: { grid: { color: gc }, ticks: { color: tc, font: { size: 11, family: 'DM Mono' }, callback: v => v + '%' }, title: { display: true, text: 'Valor normalizado (% del máx.)', color: tc, font: { size: 10, family: 'DM Mono' } } }
+      }
+    }
+  });
+}
+
+// ── CORR CHART ────────────────────────────────────────────────
+let corrChartInst = null;
+function buildCorrChart() {
+  const ctx = document.getElementById('corrChart').getContext('2d');
+  const pairs = ['Km ↔ Tiempo','Km ↔ Costo','Tiempo ↔ Costo','Consumo ↔ Costo','Consumo ↔ Pasajeros','Costo ↔ Pasajeros','Precio ↔ Costo','Edad ↔ Km'];
+  const vals  = [0.960, 0.683, 0.656, 0.549, 0.481, 0.262, 0.044, 0.003];
+  const colors = vals.map(v =>
+    v >= 0.7 ? 'rgba(26,107,60,.65)' :
+    v >= 0.4 ? 'rgba(20,86,160,.55)' :
+    v >= 0.2 ? 'rgba(91,63,166,.45)' :
+    'rgba(208,205,195,.8)'
+  );
+  corrChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: pairs,
+      datasets: [{ data: vals, backgroundColor: colors, borderRadius: 4 }]
+    },
+    options: {
+      ...baseOpts,
+      indexAxis: 'y',
+      scales: {
+        x: {
+          min: 0, max: 1,
+          grid: { color: gc },
+          ticks: { color: tc, font: { size: 11, family: 'DM Mono' } }
+        },
+        y: { grid: { display: false }, ticks: { color: '#5a584f', font: { size: 12, family: 'DM Mono' } } }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` r = ${ctx.raw.toFixed(3)}` } }
+      }
+    }
+  });
+}
+
+// ── SIMULATOR ─────────────────────────────────────────────────
+const tipos = {
+  sedan:  { consumo: 8,  vel: 58  },
+  suv:    { consumo: 12, vel: 55  },
+  pickup: { consumo: 12, vel: 53  },
+  bus:    { consumo: 30, vel: 42  },
+  camion: { consumo: 35, vel: 38  },
+  moto:   { consumo: 4,  vel: 62  }
+};
+
+let simChartInst = null;
+
+function buildSimChart() {
+  const ctx = document.getElementById('simChart').getContext('2d');
+  simChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Tu viaje', 'Q1 (Q30.73)', 'Mediana (Q79.88)', 'Promedio (Q153)', 'Q3 (Q187.18)'],
+      datasets: [{
+        data: [0, 30.73, 79.88, 153.02, 187.18],
+        backgroundColor: ['rgba(26,107,60,.7)','rgba(20,86,160,.35)','rgba(20,86,160,.5)','rgba(184,76,0,.5)','rgba(91,63,166,.45)'],
+        borderRadius: 5
+      }]
+    },
+    options: {
+      ...baseOpts,
+      scales: {
+        x: { grid: { display: false }, ticks: { color: tc, font: { size: 11, family: 'DM Mono' } } },
+        y: { grid: { color: gc }, ticks: { color: tc, font: { size: 11, family: 'DM Mono' }, callback: v => 'Q' + v } }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` Q ${ctx.raw.toFixed(2)}` } }
+      }
+    }
+  });
+}
+
+function percentilFromCosto(c) {
+  if (c <= 30.73)  return Math.round(c / 30.73 * 25);
+  if (c <= 79.88)  return Math.round(25 + (c - 30.73) / (79.88 - 30.73) * 25);
+  if (c <= 153.02) return Math.round(50 + (c - 79.88) / (153.02 - 79.88) * 25);
+  if (c <= 187.18) return Math.round(75 + (c - 153.02) / (187.18 - 153.02) * 10);
+  if (c <= 1615)   return Math.round(85 + (c - 187.18) / (1615 - 187.18) * 15);
+  return 100;
+}
+
+function updateSim() {
+  const tipo = document.getElementById('sim-tipo').value;
+  const km   = parseFloat(document.getElementById('sim-km').value);
+  const gas  = parseFloat(document.getElementById('sim-gas').value);
+  const pas  = parseInt(document.getElementById('sim-pas').value);
+
+  document.getElementById('lbl-km').textContent  = km + ' km';
+  document.getElementById('lbl-gas').textContent = 'Q ' + gas.toFixed(2) + ' / gal';
+  document.getElementById('lbl-pas').textContent = pas;
+
+  const t       = tipos[tipo];
+  const litros  = t.consumo * km / 100;
+  const costo   = litros * (gas / 3.785);
+  const tiempo  = km / t.vel * 60;
+  const costoPax= costo / pas;
+  const pct     = percentilFromCosto(costo);
+  const barPct  = Math.min((costo / 1615) * 100, 100);
+
+  document.getElementById('res-tiempo').textContent = Math.round(tiempo) + ' min';
+  document.getElementById('res-costo').textContent  = 'Q ' + costo.toFixed(2);
+  document.getElementById('res-litros').textContent = litros.toFixed(1) + ' L';
+  document.getElementById('res-pax').textContent    = 'Q ' + costoPax.toFixed(2);
+  document.getElementById('res-vel').textContent    = t.vel + ' km/h';
+  document.getElementById('res-pct').textContent    = 'P' + pct;
+
+  document.getElementById('bar-sim').style.width = barPct.toFixed(1) + '%';
+  document.getElementById('val-sim').textContent  = 'Q ' + costo.toFixed(0);
+
+  const noteEl = document.getElementById('sim-note');
+  let nota, isWarn = false;
+  if (costo > 187.18) {
+    nota = `Tu viaje (Q${costo.toFixed(0)}) está en el percentil ${pct} — por encima del Q3 real (Q187.18). Corresponde al cuartil más costoso del dataset, típico de viajes largos en camión o bus.`;
+    isWarn = true;
+  } else if (costo < 30.73) {
+    nota = `Tu viaje (Q${costo.toFixed(0)}) está en el percentil ${pct} — por debajo del Q1 real (Q30.73). Es un viaje muy corto o de vehículo muy eficiente.`;
+  } else {
+    nota = `Tu viaje (Q${costo.toFixed(0)}) está en el percentil ${pct} — ${costo > 79.88 ? 'por encima de la mediana (Q79.88)' : 'por debajo de la mediana (Q79.88)'}. Tiempo estimado: ${Math.round(tiempo)} min a ${t.vel} km/h promedio.`;
+  }
+  noteEl.textContent = nota;
+  noteEl.className = 'sim-note' + (isWarn ? ' warn' : '');
+
+  if (simChartInst) {
+    simChartInst.data.datasets[0].data[0] = parseFloat(costo.toFixed(2));
+    simChartInst.update();
+  }
+}
+
+// Init
+setTimeout(updateSim, 200);
+</script>
+
+</body>
+</html>
